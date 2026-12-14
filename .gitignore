@@ -1,0 +1,30 @@
+# .NET build files
+**/bin/
+**/obj/
+
+# Local configuration and secrets
+**/appsettings.Development.json
+**/appsettings.Local.json
+**/secrets.json
+**/*.user
+**/*.suo
+
+# Node and Angular
+**/node_modules/
+**/.angular/cache/
+**/dist/
+**/coverage/
+
+# IDE and operating system files
+.vs/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Publish output
+**/publish/

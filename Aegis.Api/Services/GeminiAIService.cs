@@ -6,20 +6,21 @@ namespace Aegis.Api.Services;
 
 public class GeminiAIService
 {
-    private readonly Client _geminiClient;
+    private readonly Client? _geminiClient;
 
     public GeminiAIService(IConfiguration configuration)
     {
         string? apiKey = configuration["Gemini:ApiKey"];
 
-        if (string.IsNullOrWhiteSpace(apiKey))
+        // Gemini is optional. Aegis must work without an API key.
+        if (!string.IsNullOrWhiteSpace(apiKey))
         {
-            throw new InvalidOperationException(
-                "Gemini API key is missing. Check your User Secrets configuration."
-            );
+            _geminiClient = new Client(apiKey: apiKey);
         }
-
-        _geminiClient = new Client(apiKey: apiKey);
+        else
+        {
+            _geminiClient = null;
+        }
     }
 
     public async Task<string> AnalyzeIncidentAsync(
@@ -27,6 +28,14 @@ public class GeminiAIService
         string description,
         string serverName)
     {
+        // If Gemini is unavailable, activate the controller's fallback.
+        if (_geminiClient == null)
+        {
+            throw new InvalidOperationException(
+                "Gemini API key is not configured. Using Aegis fallback analysis."
+            );
+        }
+
         string prompt = $"""
         You are Aegis, an AI-powered IT incident management assistant.
 
@@ -88,4 +97,3 @@ public class GeminiAIService
         );
     }
 }
-

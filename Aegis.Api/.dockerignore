@@ -1,0 +1,8 @@
+bin
+obj
+publish
+Aegis-Publish.zip
+.git
+.vs
+.vscode
+appsettings.Development.json

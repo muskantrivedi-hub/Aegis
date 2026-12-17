@@ -5,6 +5,13 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>989f83b7-da4f-4467-a024-fac8bf30b4ff</UserSecretsId>
+    <!-- Shared hosting (MonsterASP, 256 MB AppPool limit): Server GC allocates a heap per CPU core
+         on the host and pushes the worker process past the memory limit, which recycles the AppPool.
+         Workstation, non-concurrent GC keeps the footprint small. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <!-- Never pack an old local publish folder into a new publish (it nested a stale web.config). -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);publish/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

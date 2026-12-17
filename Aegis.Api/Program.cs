@@ -91,9 +91,27 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-// Serve Angular frontend files
+// Serve Angular frontend files. index.html must always be revalidated so a new deployment
+// is picked up immediately; the hashed main-*/styles-* bundles are safe to cache.
+var spaStaticFiles = new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        var headers = ctx.Context.Response.Headers;
+        if (ctx.File.Name.Equals("index.html", StringComparison.OrdinalIgnoreCase))
+        {
+            headers.CacheControl = "no-cache, no-store, must-revalidate";
+            headers.Pragma = "no-cache";
+            headers.Expires = "0";
+        }
+        else if (System.Text.RegularExpressions.Regex.IsMatch(ctx.File.Name, @"-[A-Z0-9]{8}\.(js|css)$"))
+        {
+            headers.CacheControl = "public, max-age=31536000, immutable";
+        }
+    }
+};
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(spaStaticFiles);
 
 // app.UseHttpsRedirection();
 app.UseCors("AllowAngular");
@@ -104,6 +122,6 @@ app.UseAuthorization();
 app.MapControllers();
 
 // Send Angular requests to index.html
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html", spaStaticFiles);
 
 app.Run();

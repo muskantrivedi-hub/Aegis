@@ -28,3 +28,6 @@ Thumbs.db
 
 # Publish output
 **/publish/
+
+# Local deployment packages
+artifacts/

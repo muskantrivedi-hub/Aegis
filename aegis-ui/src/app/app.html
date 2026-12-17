@@ -8,38 +8,46 @@
       </div>
     </div>
 
-    <div class="workspace-label">WORKSPACE</div>
+    <div class="workspace-label">OPERATIONS</div>
 
     <nav class="navigation">
-      @for (item of navigation; track item.name) {
-      <button class="nav-item" [class.active]="activePage === item.name" (click)="selectPage(item.name)">
+      @for (item of navigation; track item.path) {
+      <a class="nav-item" [routerLink]="item.path" routerLinkActive="active">
         <span class="nav-icon">{{ item.icon }}</span>
         <span>{{ item.name }}</span>
-        @if (item.name === 'Incidents') {
-        <span class="nav-count">{{ incidents.length }}</span>
+        @if (item.path === '/incidents' && store.activeIncidents().length > 0) {
+        <span class="nav-count">{{ store.activeIncidents().length }}</span>
         }
-      </button>
+        @if (item.path === '/monitoring' && alertCount() > 0) {
+        <span class="nav-count" [class.warn]="criticalAlerts() === 0">{{ alertCount() }}</span>
+        }
+      </a>
       }
     </nav>
 
     <div class="sidebar-bottom">
       <div class="system-card">
         <div class="system-heading">
-          <span class="live-dot"></span>
-          <span>System operational</span>
+          <span class="live-dot" [class]="'live-dot state-' + monitoringState().toLowerCase()"></span>
+          <span>Monitoring {{ monitoringState().toLowerCase() }}</span>
         </div>
-        <p>All core services are responding normally.</p>
-        <div class="system-line"><span></span></div>
-        <small>AEGIS MONITORING ACTIVE</small>
+        <p>
+          @if (store.monitoring(); as m) {
+          {{ m.cycleCount }} cycles · {{ m.activeAlerts.length }} active alerts
+          <br />Last cycle {{ fmt.ago(m.lastCycleAt) }}
+          } @else {
+          Connecting to monitoring engine…
+          }
+        </p>
+        <small>SIMULATED TELEMETRY</small>
       </div>
 
       <div class="profile">
-        <div class="avatar">AD</div>
+        <div class="avatar">OP</div>
         <div class="profile-info">
-          <strong>Admin User</strong>
-          <small>System Administrator</small>
+          <strong>On-call Operator</strong>
+          <small>Incident Management</small>
         </div>
-        <span class="profile-menu">•••</span>
       </div>
     </div>
   </aside>
@@ -47,758 +55,37 @@
   <main class="main-area">
     <header class="topbar">
       <div class="breadcrumb">
-        <span>Workspace</span>
+        <span>Aegis</span>
         <span class="slash">/</span>
-        <strong>{{ activePage }}</strong>
+        <strong>Operations</strong>
       </div>
       <div class="topbar-right">
+        @if (criticalAlerts() > 0) {
+        <a class="alert-pill" routerLink="/monitoring">{{ criticalAlerts() }} critical alert{{ criticalAlerts() === 1 ? '' : 's' }}</a>
+        }
         <div class="environment">
-          <span class="live-dot"></span>
-          Development environment
+          <span class="live-dot" [class]="'live-dot state-' + monitoringState().toLowerCase()"></span>
+          Simulated environment · monitoring {{ monitoringState().toLowerCase() }}
         </div>
-        <button class="icon-button" title="Notifications">♧</button>
-        <div class="top-avatar">AD</div>
+        <div class="top-avatar">OP</div>
       </div>
     </header>
 
+    @if (store.backendError()) {
+    <div class="banner banner-error">{{ store.backendError() }}</div>
+    }
+
     <section class="content">
-
-      @if (activePage === 'Overview') {
-      <div class="page-heading">
-        <div>
-          <div class="eyebrow">AEGIS OPERATIONS</div>
-          <h1>Operations Overview<span>.</span></h1>
-          <p>Monitor infrastructure health and investigate incidents.</p>
-        </div>
-        <button class="refresh-button" (click)="selectPage('Overview')">
-          ↻ Refresh view
-        </button>
-      </div>
-
-      <div class="welcome-banner">
-        <div class="banner-content">
-          <div class="banner-label">
-            <span class="live-dot"></span>
-            AEGIS INTELLIGENCE ACTIVE
-          </div>
-          <h2>Stay ahead of every incident.</h2>
-          <p>Detect faster, prioritise smarter, resolve better.</p>
-          <button class="banner-button" (click)="selectPage('Incidents')">
-            Explore incidents ↗
-          </button>
-        </div>
-        <div class="banner-art">
-          <div class="orbit orbit-one"></div>
-          <div class="orbit orbit-two"></div>
-          <div class="orbit orbit-three"></div>
-          <div class="core">A</div>
-          <div class="orbit-dot dot-one"></div>
-          <div class="orbit-dot dot-two"></div>
-          <div class="orbit-dot dot-three"></div>
-        </div>
-      </div>
-
-      <div class="section-heading">
-        <div>
-          <h3>Platform overview</h3>
-          <p>Key operational metrics at a glance</p>
-        </div>
-        <span class="updated-label">
-          <span class="live-dot"></span> LIVE SNAPSHOT
-        </span>
-      </div>
-
-      <div class="stats-grid">
-        @for (stat of stats; track stat.label) {
-        <article class="stat-card">
-          <div class="stat-top">
-            <span class="stat-label">{{ stat.label }}</span>
-            <span class="stat-icon" [class]="stat.type">{{ stat.icon }}</span>
-          </div>
-          <div class="stat-value">{{ stat.value }}</div>
-          <div class="stat-foot">{{ stat.change }}</div>
-        </article>
-        }
-      </div>
-
-      <div class="middle-grid">
-        <section class="panel incident-panel">
-          <div class="panel-heading">
-            <div>
-              <h3>Recent incidents</h3>
-              <p>Latest events requiring attention</p>
-            </div>
-            <button class="text-button" (click)="selectPage('Incidents')">
-              View all ↗
-            </button>
-          </div>
-
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>INCIDENT</th>
-                  <th>SERVER</th>
-                  <th>SEVERITY</th>
-                  <th>STATUS</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (incident of incidents; track incident.id) {
-                <tr>
-                  <td>
-                    <div class="incident-title">{{ incident.title }}</div>
-                    <small class="incident-id">{{ incident.id }}</small>
-                  </td>
-                  <td class="server-name">{{ incident.server }}</td>
-                  <td>
-                    <span class="severity critical">{{ incident.severity }}</span>
-                  </td>
-                  <td>
-                    <span class="status" [class.in-progress]="incident.status === 'In Progress'">
-                      {{ incident.status }}
-                    </span>
-                  </td>
-                </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="panel health-panel">
-          <div class="panel-heading">
-            <div>
-              <h3>Infrastructure health</h3>
-              <p>Server availability</p>
-            </div>
-            <span class="health-indicator">3 ONLINE</span>
-          </div>
-          <div class="health-summary">
-            <div class="health-number">100<span>%</span></div>
-            <div class="health-caption">Current availability</div>
-          </div>
-          <div class="availability-bar"><span></span></div>
-          <div class="health-details">
-            <div><span class="health-dot online"></span> Online <strong>03</strong></div>
-            <div><span class="health-dot offline"></span> Offline <strong>00</strong></div>
-          </div>
-          <div class="health-note">
-            <span>✓</span> All registered servers are currently online.
-          </div>
-        </section>
-      </div>
-
-      <section class="panel server-panel">
-        <div class="panel-heading">
-          <div>
-            <h3>Server monitoring</h3>
-            <p>Resource utilisation across monitored infrastructure</p>
-          </div>
-          <button class="text-button" (click)="selectPage('Server Monitoring')">
-            All servers ↗
-          </button>
-        </div>
-
-        <div class="server-grid">
-          @for (server of servers; track server.name) {
-          <article class="server-card">
-            <div class="server-card-top">
-              <div class="server-symbol">▣</div>
-              <span class="server-online">
-                <span class="live-dot"></span> Online
-              </span>
-            </div>
-            <h4>{{ server.name }}</h4>
-
-            <div class="resource">
-              <div class="resource-label">
-                <span>CPU usage</span><strong>{{ server.cpu }}%</strong>
-              </div>
-              <div class="resource-track">
-                <span [style.width.%]="server.cpu" [class.warning]="server.cpu >= 80"></span>
-              </div>
-            </div>
-
-            <div class="resource">
-              <div class="resource-label">
-                <span>Memory usage</span><strong>{{ server.memory }}%</strong>
-              </div>
-              <div class="resource-track">
-                <span [style.width.%]="server.memory" [class.warning]="server.memory >= 80"></span>
-              </div>
-            </div>
-
-            <div class="resource">
-              <div class="resource-label">
-                <span>Disk usage</span><strong>{{ server.disk }}%</strong>
-              </div>
-              <div class="resource-track">
-                <span [style.width.%]="server.disk"></span>
-              </div>
-            </div>
-          </article>
-          }
-        </div>
-      </section>
-      }
-
-      @else if (activePage === 'Incidents') {
-      <div class="page-heading">
-        <div>
-          <div class="eyebrow">INCIDENT MANAGEMENT</div>
-          <h1>Incident Command Centre<span>.</span></h1>
-          <p>Investigate, prioritise and manage infrastructure incidents.</p>
-        </div>
-        <button class="refresh-button" (click)="selectPage('Overview')">
-          ← Back to overview
-        </button>
-      </div>
-      <section class="panel" style="padding: 25px; margin-bottom: 24px;">
-        <div class="panel-heading">
-          <div>
-            <h3>Create New Incident</h3>
-            <p>Report a new infrastructure issue.</p>
-          </div>
-        </div>
-
-        <div style="display: grid; gap: 15px; margin-top: 20px;">
-
-          <input type="text" placeholder="Incident title" [(ngModel)]="newIncident.title"
-            style="padding: 13px; border-radius: 8px;" />
-
-          <textarea placeholder="Describe the incident..." [(ngModel)]="newIncident.description" rows="4"
-            style="padding: 13px; border-radius: 8px;"></textarea>
-
-          <input type="text" placeholder="Server name (e.g. PAYMENT-SERVER-01)" [(ngModel)]="newIncident.serverName"
-            style="padding: 13px; border-radius: 8px;" />
-
-          <button class="refresh-button" (click)="createIncident()" [disabled]="isCreatingIncident"
-            style="width: fit-content;">
-            {{ isCreatingIncident ? 'Creating...' : '+ Create Incident' }}
-          </button>
-
-        </div>
-      </section>
-      <div class="stats-grid incident-stats">
-        <article class="stat-card">
-          <div class="stat-label">Total Incidents</div>
-          <div class="stat-value">{{ incidents.length }}</div>
-          <div class="stat-foot">Recorded incidents</div>
-        </article>
-        <article class="stat-card">
-          <div class="stat-label">Critical Incidents</div>
-          <div class="stat-value">{{ criticalIncidentsCount }}</div>
-          <div class="stat-foot">Require attention</div>
-        </article>
-        <article class="stat-card">
-          <div class="stat-label">Open Incidents</div>
-          <div class="stat-value">{{ openIncidentsCount }}</div>
-          <div class="stat-foot">Awaiting investigation</div>
-        </article>
-        <article class="stat-card">
-          <div class="stat-label">In Progress</div>
-          <div class="stat-value">{{ inProgressCount }}</div>
-          <div class="stat-foot">Under investigation</div>
-        </article>
-      </div>
-
-
-      <section class="panel incident-page-panel">
-        <div class="panel-heading">
-          <div>
-            <h3>All incidents</h3>
-            <p>Complete incident register and response management</p>
-          </div>
-          <span class="health-indicator">
-            {{ incidents.length }} RECORDS
-          </span>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>INCIDENT ID</th>
-                <th>DESCRIPTION</th>
-                <th>SERVER</th>
-                <th>SEVERITY</th>
-                <th>ASSIGNED ENGINEER</th>
-                <th>STATUS</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              @for (incident of incidents; track incident.id) {
-              <tr>
-                <td class="incident-id">{{ incident.id }}</td>
-                <td class="incident-title">{{ incident.title }}</td>
-                <td class="server-name">{{ incident.server }}</td>
-
-                <td>
-                  <span class="severity critical">
-                    {{ incident.severity }}
-                  </span>
-                </td>
-
-                <td>
-                  <div style="display:flex; flex-direction:column; gap:8px; min-width:150px;">
-                    <span>{{ incident.assignedEngineer }}</span>
-
-                    <input type="text" placeholder="Engineer name" [value]="incident.engineerDraft"
-                      (input)="incident.engineerDraft = $any($event.target).value"
-                      style="width:150px; padding:8px; border-radius:6px;" />
-
-                    <button class="refresh-button" (click)="assignEngineer(incident)">
-                      Assign
-                    </button>
-                  </div>
-                </td>
-
-                <td>
-                  <div style="display:flex; flex-direction:column; gap:8px;">
-                    <span class="status" [class.in-progress]="incident.status === 'In Progress'">
-                      {{ incident.status }}
-                    </span>
-
-                    <select [value]="incident.status"
-                      (change)="updateIncidentStatus(incident.numericId, $any($event.target).value)"
-                      style="padding:8px; border-radius:6px; min-width:135px;">
-                      <option value="Open">Open</option>
-                      <option value="Acknowledged">Acknowledged</option>
-                      <option value="In Progress">In Progress</option>
-                      <option value="Resolved">Resolved</option>
-                      <option value="Closed">Closed</option>
-                    </select>
-                  </div>
-                </td>
-              </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      }
-
-      @else if (activePage === 'Server Monitoring') {
-
-      <div class="page-heading">
-        <div>
-          <div class="eyebrow">INFRASTRUCTURE MANAGEMENT</div>
-          <h1>Server Monitoring<span>.</span></h1>
-          <p>Monitor CPU, memory, disk usage and server availability.</p>
-        </div>
-
-        <button class="refresh-button" (click)="loadServers()">
-          ↻ Refresh metrics
-        </button>
-      </div>
-
-      <div class="stats-grid">
-        <article class="stat-card">
-          <div class="stat-label">Total Servers</div>
-          <div class="stat-value">{{ servers.length }}</div>
-          <div class="stat-foot">Registered infrastructure</div>
-        </article>
-
-        <article class="stat-card">
-          <div class="stat-label">Online Servers</div>
-          <div class="stat-value">{{ onlineServersCount }}</div>
-          <div class="stat-foot">Currently available</div>
-        </article>
-
-        <article class="stat-card">
-          <div class="stat-label">Offline Servers</div>
-          <div class="stat-value">{{ offlineServersCount }}</div>
-          <div class="stat-foot">Require investigation</div>
-        </article>
-      </div>
-
-      <div class="section-heading">
-        <div>
-          <h3>Infrastructure resources</h3>
-          <p>Latest simulated server metrics from Aegis API</p>
-        </div>
-        <span class="updated-label">
-          <span class="live-dot"></span> MONITORING DATA
-        </span>
-      </div>
-
-      @if (servers.length === 0) {
-      <section class="panel" style="padding: 30px; text-align: center;">
-        <h3>No server data available</h3>
-        <p>Check whether the backend monitoring API is running.</p>
-      </section>
-      }
-
-      <div class="server-grid">
-        @for (server of servers; track server.name) {
-
-        <article class="server-card">
-
-          <div class="server-card-top">
-            <div class="server-symbol">▣</div>
-
-            <span class="server-online" [style.color]="server.online ? '#35d49a' : '#ff647c'">
-              <span class="live-dot"></span>
-              {{ server.online ? 'Online' : 'Offline' }}
-            </span>
-          </div>
-
-          <h4>{{ server.name }}</h4>
-
-          <div class="resource">
-            <div class="resource-label">
-              <span>CPU usage</span>
-              <strong>{{ server.cpu }}%</strong>
-            </div>
-            <div class="resource-track">
-              <span [style.width.%]="server.cpu" [class.warning]="server.cpu >= 80">
-              </span>
-            </div>
-          </div>
-
-          <div class="resource">
-            <div class="resource-label">
-              <span>Memory usage</span>
-              <strong>{{ server.memory }}%</strong>
-            </div>
-            <div class="resource-track">
-              <span [style.width.%]="server.memory" [class.warning]="server.memory >= 80">
-              </span>
-            </div>
-          </div>
-
-          <div class="resource">
-            <div class="resource-label">
-              <span>Disk usage</span>
-              <strong>{{ server.disk }}%</strong>
-            </div>
-            <div class="resource-track">
-              <span [style.width.%]="server.disk" [class.warning]="server.disk >= 80">
-              </span>
-            </div>
-          </div>
-
-          <div class="health-note">
-            Last checked: {{ formatTime(server.lastChecked) }}
-          </div>
-
-        </article>
-        }
-      </div>
-      }
-
-
-      @else if (activePage === 'AI Analysis') {
-      <div class="page-heading">
-        <div>
-          <div class="eyebrow">AEGIS INTELLIGENCE ENGINE</div>
-          <h1>AI Incident Analysis<span>.</span></h1>
-          <p>Evaluate incidents, calculate severity and generate resolution guidance.</p>
-        </div>
-      </div>
-
-      <section class="panel" style="padding: 25px; margin-bottom: 24px;">
-        <div class="section-heading">
-          <div>
-            <h3>Select an incident</h3>
-            <p>Choose an existing incident from the Aegis database.</p>
-          </div>
-          <span class="updated-label">
-            <span class="live-dot"></span> ANALYSIS ENGINE
-          </span>
-        </div>
-
-        <select [value]="selectedIncidentId ?? ''"
-          (change)="selectedIncidentId = +$any($event.target).value; analysisResult = null; recommendations = []"
-          style="width: 100%; padding: 14px; margin-top: 15px; background: #111e31; color: #e5edf8; border: 1px solid #293d59; border-radius: 9px;">
-          <option value="" disabled>Select an incident</option>
-          @for (incident of incidents; track incident.numericId) {
-          <option [value]="incident.numericId">
-            {{ incident.id }} — {{ incident.title }}
-          </option>
-          }
-        </select>
-      </section>
-
-      <section class="panel" style="padding: 25px; margin-bottom: 24px;">
-        <div class="section-heading">
-          <div>
-            <h3>Impact assessment</h3>
-            <p>Enter values between 0 and 100 to evaluate the incident.</p>
-          </div>
-        </div>
-
-        <div class="stats-grid" style="margin-top: 20px;">
-          <article class="stat-card">
-            <div class="stat-label">Availability impact</div>
-            <div class="stat-value">{{ availabilityImpact }}</div>
-            <input type="range" min="0" max="100" [value]="availabilityImpact"
-              (input)="availabilityImpact = +$any($event.target).value"
-              style="width: 100%; accent-color: #35c9df; margin-top: 15px;">
-            <div class="stat-foot">Effect on service availability</div>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-label">Affected users</div>
-            <div class="stat-value">{{ affectedUsers }}</div>
-            <input type="range" min="0" max="100" [value]="affectedUsers"
-              (input)="affectedUsers = +$any($event.target).value"
-              style="width: 100%; accent-color: #35c9df; margin-top: 15px;">
-            <div class="stat-foot">Scale of user impact</div>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-label">Business importance</div>
-            <div class="stat-value">{{ businessImportance }}</div>
-            <input type="range" min="0" max="100" [value]="businessImportance"
-              (input)="businessImportance = +$any($event.target).value"
-              style="width: 100%; accent-color: #35c9df; margin-top: 15px;">
-            <div class="stat-foot">Importance of affected service</div>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-label">Technical severity</div>
-            <div class="stat-value">{{ technicalSeverity }}</div>
-            <input type="range" min="0" max="100" [value]="technicalSeverity"
-              (input)="technicalSeverity = +$any($event.target).value"
-              style="width: 100%; accent-color: #35c9df; margin-top: 15px;">
-            <div class="stat-foot">Technical seriousness of failure</div>
-          </article>
-        </div>
-
-        <button class="refresh-button" style="margin-top: 24px; background: #16445a; border-color: #35c9df;"
-          (click)="analyzeSelectedIncident()" [disabled]="isAnalyzing || selectedIncidentId === null">
-          {{ isAnalyzing ? 'Analysing incident...' : '✧ Run incident analysis' }}
-        </button>
-
-        @if (analysisError) {
-        <p style="color: #ff647c; margin-top: 15px;">
-          {{ analysisError }}
-        </p>
-        }
-      </section>
-
-      @if (analysisResult) {
-      <section class="panel" style="padding: 25px; margin-bottom: 24px;">
-        <div class="section-heading">
-          <div>
-            <div class="eyebrow">ANALYSIS COMPLETED</div>
-            <h3>{{ analysisResult.incidentTitle }}</h3>
-            <p>Incident intelligence results from the Aegis backend.</p>
-          </div>
-          <span class="updated-label">
-            <span class="live-dot"></span> COMPLETED
-          </span>
-        </div>
-
-        <div class="stats-grid" style="margin-top: 22px;">
-          <article class="stat-card">
-            <div class="stat-label">Incident category</div>
-            <div class="stat-value" style="font-size: 23px;">
-              {{ analysisResult.category }}
-            </div>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-label">Severity score</div>
-            <div class="stat-value">
-              {{ analysisResult.severityScore }}
-              <span style="font-size: 15px;">/100</span>
-            </div>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-label">Severity level</div>
-            <div class="stat-value" style="font-size: 23px;">
-              {{ analysisResult.severity }}
-            </div>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-label">Priority</div>
-            <div class="stat-value" style="font-size: 20px;">
-              {{ analysisResult.priority }}
-            </div>
-          </article>
-        </div>
-
-        <p style="color: #35d49a; margin-top: 20px;">
-          {{ analysisResult.message }}
-        </p>
-        @if (analysisResult.aiAnalysis) {
-        <div class="ai-analysis-card">
-          <div class="ai-analysis-header">
-            <div>
-              <div class="eyebrow">AEGIS INTELLIGENCE</div>
-              <h3>AI Incident Analysis</h3>
-              <p>Root cause insights and recommended actions</p>
-            </div>
-
-            <span class="ai-status">
-              <span class="live-dot"></span>
-              ANALYSIS READY
-            </span>
-          </div>
-
-          <div class="ai-analysis-content">
-            <pre>{{ analysisResult.aiAnalysis }}</pre>
-          </div>
-
-          <div class="ai-analysis-footer">
-            <span> <strong>!</strong> Advisory only</span>
-            <p>Verify recommendations before applying changes to production systems.</p>
-          </div>
-        </div>
-        }
-      </section>
-
-      <section class="panel" style="padding: 25px;">
-        <div class="section-heading">
-          <div>
-            <h3>Recommended resolution steps</h3>
-            <p>Suggested troubleshooting actions for this incident.</p>
-          </div>
-        </div>
-
-        @if (recommendations.length > 0) {
-        <div style="margin-top: 20px;">
-          @for (recommendation of recommendations; track $index) {
-          <div
-            style="display: flex; gap: 14px; padding: 15px; margin-bottom: 12px; background: #111e31; border: 1px solid #293d59; border-radius: 9px;">
-            <span style="color: #35c9df; font-weight: bold;">
-              {{ $index + 1 }}.
-            </span>
-            <span>{{ recommendation }}</span>
-          </div>
-          }
-        </div>
-        } @else {
-        <p style="color: #8b9bb2; margin-top: 20px;">
-          Loading recommendations or no recommendations are available.
-        </p>
-        }
-
-        <p style="color: #8b9bb2; font-size: 12px; margin-top: 20px;">
-          Safety notice: Recommendations are advisory. Verify actions before
-          applying them to any production infrastructure.
-        </p>
-      </section>
-      }
-      }
-
-
-
-      @else if (activePage === 'Reports') {
-      <div class="page-heading">
-        <div>
-          <div class="eyebrow">AEGIS REPORTING</div>
-          <h1>Incident Reports<span>.</span></h1>
-          <p>Operational summary of recorded infrastructure incidents.</p>
-        </div>
-        <button class="refresh-button" (click)="selectPage('Reports')">
-          ↻ Refresh report
-        </button>
-      </div>
-
-      <div class="section-heading">
-        <div>
-          <h3>Incident summary</h3>
-          <p>Current incident statistics from the Aegis database</p>
-        </div>
-        <span class="updated-label">
-          <span class="live-dot"></span> LIVE DATA
-        </span>
-      </div>
-
-      <div class="stats-grid">
-        <article class="stat-card">
-          <div class="stat-label">Total Incidents</div>
-          <div class="stat-value">{{ incidents.length }}</div>
-          <div class="stat-foot">All recorded incidents</div>
-        </article>
-
-        <article class="stat-card">
-          <div class="stat-label">Critical Incidents</div>
-          <div class="stat-value">{{ criticalIncidentsCount }}</div>
-          <div class="stat-foot">Require immediate attention</div>
-        </article>
-
-        <article class="stat-card">
-          <div class="stat-label">Open Incidents</div>
-          <div class="stat-value">{{ openIncidentsCount }}</div>
-          <div class="stat-foot">Awaiting investigation</div>
-        </article>
-
-        <article class="stat-card">
-          <div class="stat-label">In Progress</div>
-          <div class="stat-value">{{ inProgressCount }}</div>
-          <div class="stat-foot">Currently being investigated</div>
-        </article>
-      </div>
-
-      <section class="panel" style="padding: 25px; margin-top: 24px;">
-        <div class="panel-heading">
-          <div>
-            <h3>Incident register</h3>
-            <p>Recorded incidents and their current response status</p>
-          </div>
-          <span class="health-indicator">
-            {{ incidents.length }} RECORDS
-          </span>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>INCIDENT</th>
-                <th>SERVER</th>
-                <th>SEVERITY</th>
-                <th>ASSIGNED ENGINEER</th>
-                <th>STATUS</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (incident of incidents; track incident.id) {
-              <tr>
-                <td>
-                  <div class="incident-title">{{ incident.title }}</div>
-                  <small class="incident-id">{{ incident.id }}</small>
-                </td>
-                <td class="server-name">{{ incident.server }}</td>
-                <td>
-                  <span class="severity critical">
-                    {{ incident.severity }}
-                  </span>
-                </td>
-                <td>{{ incident.assignedEngineer }}</td>
-                <td>
-                  <span class="status" [class.in-progress]="incident.status === 'In Progress'">
-                    {{ incident.status }}
-                  </span>
-                </td>
-              </tr>
-              } @empty {
-              <tr>
-                <td colspan="5">No incidents have been recorded yet.</td>
-              </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </section>
-      }
-
-
-
+      <router-outlet />
 
       <footer class="footer">
-        <span>© 2026 AEGIS Intelligence Platform</span>
+        <span>© 2026 AEGIS Intelligence Platform · monitoring data is simulated</span>
         <span>DETECT FASTER · PRIORITISE SMARTER · RESOLVE BETTER</span>
       </footer>
     </section>
   </main>
+
+  @if (store.toast(); as t) {
+  <div class="toast" [class.toast-error]="t.kind === 'error'" role="status">{{ t.text }}</div>
+  }
 </div>

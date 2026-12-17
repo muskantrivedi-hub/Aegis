@@ -1,72 +1,58 @@
 
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
+using Aegis.Api.Services.Monitoring;
 
 namespace Aegis.Api.Services;
 
+/// <summary>
+/// Drives the simulated monitoring engine. It only does work while the
+/// engine is Running (controlled through api/monitoring/start|pause|resume|stop).
+/// </summary>
 public class ServerMonitoringBackgroundService : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<ServerMonitoringBackgroundService> _logger;
+    private readonly MonitoringState _state;
 
     public ServerMonitoringBackgroundService(
         IServiceScopeFactory scopeFactory,
-        ILogger<ServerMonitoringBackgroundService> logger)
+        ILogger<ServerMonitoringBackgroundService> logger,
+        MonitoringState state)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _state = state;
     }
 
-    protected override async Task ExecuteAsync(
-        CancellationToken stoppingToken)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation(
-            "Aegis background server monitoring started.");
+            "Aegis simulated monitoring host ready (state: {State}, interval: {Interval}s).",
+            _state.State, _state.Interval.TotalSeconds);
 
-        using var timer = new PeriodicTimer(
-            TimeSpan.FromSeconds(30));
-
-        // Run the first monitoring cycle immediately.
-        do
+        while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
+                await Task.Delay(_state.Interval, stoppingToken);
+
+                if (_state.State != MonitoringRunState.Running) continue;
+
                 using var scope = _scopeFactory.CreateScope();
+                var engine = scope.ServiceProvider.GetRequiredService<MonitoringEngine>();
+                int created = await engine.RunCycleAsync();
 
-                var monitoringService =
-                    scope.ServiceProvider
-                        .GetRequiredService<ServerMonitoringService>();
-
-                var detectionService =
-                    scope.ServiceProvider
-                        .GetRequiredService<ServerIncidentDetectionService>();
-
-                // Generate simulated server readings.
-                await monitoringService.GenerateServerMetrics();
-
-                // Detect and save new incidents.
-                var incidents =
-                    await detectionService.DetectIncidents();
-
-                _logger.LogInformation(
-                    "Monitoring cycle completed. New incidents: {Count}",
-                    incidents.Count);
+                _logger.LogInformation("Monitoring cycle completed. New incidents: {Count}", created);
             }
-            catch (OperationCanceledException)
-                when (stoppingToken.IsCancellationRequested)
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 break;
             }
             catch (Exception ex)
             {
-                _logger.LogError(
-                    ex,
-                    "An error occurred during Aegis monitoring.");
+                _logger.LogError(ex, "An error occurred during Aegis monitoring.");
             }
+        }
 
-        } while (await timer.WaitForNextTickAsync(stoppingToken));
-
-        _logger.LogInformation(
-            "Aegis background server monitoring stopped.");
+        _logger.LogInformation("Aegis background server monitoring stopped.");
     }
 }

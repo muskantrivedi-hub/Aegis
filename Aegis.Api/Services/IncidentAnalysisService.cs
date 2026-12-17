@@ -1,49 +1,45 @@
 
 namespace Aegis.Api.Services;
 
+/// <summary>Keyword-based incident classification using title, description and server role.</summary>
 public class IncidentAnalysisService
 {
-    public string ClassifyIncident(string description)
+    // Kept for backward compatibility with existing callers.
+    public string ClassifyIncident(string description) =>
+        ClassifyIncident(string.Empty, description, null);
+
+    public string ClassifyIncident(string title, string description, string? serverRole)
     {
-        string text = description.ToLower();
+        string text = $"{title} {description}".ToLowerInvariant();
 
-        if (text.Contains("database") ||
-            text.Contains("sql") ||
-            text.Contains("query"))
-        {
-            return "Database";
-        }
-
-        if (text.Contains("network") ||
-            text.Contains("connection") ||
-            text.Contains("latency"))
-        {
-            return "Network";
-        }
-
-        if (text.Contains("security") ||
-            text.Contains("unauthorized") ||
-            text.Contains("attack"))
-        {
+        if (ContainsAny(text, "security", "unauthorized", "unauthorised", "attack", "breach", "malware", "brute force", "phishing"))
             return "Security";
-        }
 
-        if (text.Contains("server") ||
-            text.Contains("cpu") ||
-            text.Contains("memory") ||
-            text.Contains("disk"))
-        {
+        if (ContainsAny(text, "database", "sql", "query", "deadlock", "connection pool", "replication"))
+            return "Database";
+
+        if (ContainsAny(text, "packet loss", "network", "latency", "dns", "firewall", "gateway", "unreachable", "connection refused"))
+            return "Network";
+
+        if (ContainsAny(text, "disk", "storage", "volume", "filesystem", "file system", "backup", "inode"))
+            return "Storage";
+
+        if (ContainsAny(text, "cpu", "memory", "ram", "heap", "server offline", "reboot", "process"))
             return "Server";
-        }
 
-        if (text.Contains("application") ||
-            text.Contains("software") ||
-            text.Contains("website") ||
-            text.Contains("payment"))
-        {
+        if (ContainsAny(text, "application", "software", "website", "payment", "checkout", "api", "timeout", "response time", "http", "500", "deploy"))
             return "Application";
-        }
 
-        return "Unclassified";
+        return serverRole switch
+        {
+            "DATABASE" => "Database",
+            "NETWORK" => "Network",
+            "STORAGE" => "Storage",
+            "PAYMENT" or "WEB" => "Application",
+            _ => "Unclassified"
+        };
     }
+
+    private static bool ContainsAny(string text, params string[] words) =>
+        words.Any(text.Contains);
 }

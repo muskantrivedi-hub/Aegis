@@ -1,0 +1,210 @@
+﻿<div class="page-heading">
+  <div>
+    <div class="eyebrow">INCIDENT MANAGEMENT</div>
+    <h1>Incidents<span>.</span></h1>
+    <p>Search, filter and manage incidents through Open → Acknowledged → Investigating → Resolved → Closed.</p>
+  </div>
+  <div class="heading-actions">
+    <button class="btn btn-primary" (click)="showCreate.set(!showCreate())">{{ showCreate() ? 'Cancel' : '+ Report incident' }}</button>
+  </div>
+</div>
+
+@if (showCreate()) {
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <h3>Report a new incident</h3>
+      <p>Category, severity and priority are assessed automatically by transparent rules. You can override them afterwards.</p>
+    </div>
+  </div>
+  <div class="form-grid">
+    <label class="field span-2">Title
+      <input type="text" [(ngModel)]="newIncident.title" placeholder="e.g. Checkout returns HTTP 500 after deploy" />
+    </label>
+    <label class="field">Server
+      <input type="text" [(ngModel)]="newIncident.serverName" list="server-names" placeholder="PAYMENT-SERVER-01" />
+      <datalist id="server-names">
+        @for (s of serverNames(); track s) { <option [value]="s"></option> }
+      </datalist>
+    </label>
+    <label class="field span-3">Description
+      <textarea rows="3" [(ngModel)]="newIncident.description" placeholder="Symptoms, start time, affected users, recent changes…"></textarea>
+    </label>
+  </div>
+  <button class="btn btn-primary" [disabled]="busy()" (click)="createIncident()">{{ busy() ? 'Creating…' : 'Create incident' }}</button>
+</section>
+}
+
+<section class="panel filter-bar">
+  <input class="search" type="search" placeholder="Search ID, title, description, server, engineer…" [(ngModel)]="filters.search" (ngModelChange)="onSearch()" />
+  <select [(ngModel)]="filters.status" (ngModelChange)="load()">
+    <option value="">All statuses</option>
+    <option value="Active">Active (unresolved)</option>
+    @for (s of statuses; track s) { <option [value]="s">{{ s }}</option> }
+  </select>
+  <select [(ngModel)]="filters.severity" (ngModelChange)="load()">
+    <option value="">All severities</option>
+    @for (s of severities; track s) { <option [value]="s">{{ s }}</option> }
+  </select>
+  <select [(ngModel)]="filters.priority" (ngModelChange)="load()">
+    <option value="">All priorities</option>
+    @for (p of priorities; track p) { <option [value]="p">{{ p }}</option> }
+  </select>
+  <select [(ngModel)]="filters.source" (ngModelChange)="load()">
+    <option value="">All sources</option>
+    @for (s of sources; track s) { <option [value]="s">{{ s }}</option> }
+  </select>
+  <select [(ngModel)]="filters.server" (ngModelChange)="load()">
+    <option value="">All servers</option>
+    @for (s of serverNames(); track s) { <option [value]="s">{{ s }}</option> }
+  </select>
+  <button class="btn btn-ghost" (click)="clearFilters()">Clear</button>
+</section>
+
+<div class="split" [class.with-details]="selectedId() !== null">
+  <section class="panel table-panel">
+    <div class="panel-heading">
+      <div>
+        <h3>{{ results().length }} incident{{ results().length === 1 ? '' : 's' }}</h3>
+        <p>{{ loading() ? 'Loading…' : 'Newest first · select a row for details' }}</p>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr><th>ID</th><th>Incident</th><th>Server</th><th class="hide-narrow">Category</th><th>Severity</th><th>Priority</th><th>Status</th><th class="hide-narrow">Owner</th><th class="hide-narrow">Created</th></tr>
+        </thead>
+        <tbody>
+          @for (i of results(); track i.id) {
+          <tr class="row-link" [class.selected]="selectedId() === i.id" (click)="select(i.id)">
+            <td class="mono">{{ fmt.id(i.id) }}</td>
+            <td class="ellipsis" [title]="i.title">
+              {{ i.title }}
+              @if (i.source && i.source !== 'Manual') { <span class="tag tag-auto">{{ i.source }}</span> }
+            </td>
+            <td class="mono small">{{ i.serverName || '—' }}</td>
+            <td class="small hide-narrow">{{ i.category }}</td>
+            <td><span [class]="'badge sev-' + fmt.slug(i.severity)">{{ i.severity }}</span>@if (i.severityOverridden) {<span class="override-mark" title="Human override">✎</span>}</td>
+            <td class="mono">{{ fmt.priorityShort(i.priority) }}@if (i.priorityOverridden) {<span class="override-mark" title="Human override">✎</span>}</td>
+            <td><span [class]="'status status-' + fmt.slug(fmt.status(i.status))">{{ fmt.status(i.status) }}</span></td>
+            <td class="small hide-narrow">{{ i.assignedEngineer }}</td>
+            <td class="small muted hide-narrow" [title]="fmt.time(i.createdAt)">{{ fmt.ago(i.createdAt) }}</td>
+          </tr>
+          } @empty {
+          <tr><td colspan="9" class="muted">No incidents match these filters.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  @if (selectedId() !== null) {
+  <aside class="panel detail-panel">
+    @if (details(); as d) {
+    <div class="detail-head">
+      <div>
+        <span class="mono muted">{{ fmt.id(d.incident.id) }} · {{ d.incident.source ?? 'Manual' }}</span>
+        <h3>{{ d.incident.title }}</h3>
+      </div>
+      <button class="icon-btn" (click)="closeDetails()" aria-label="Close details">✕</button>
+    </div>
+
+    <div class="chip-row">
+      <span [class]="'badge sev-' + fmt.slug(d.incident.severity)">{{ d.incident.severity }}</span>
+      <span class="tag mono">{{ d.incident.priority }}</span>
+      <span [class]="'status status-' + fmt.slug(fmt.status(d.incident.status))">{{ fmt.status(d.incident.status) }}</span>
+      <span class="tag">{{ d.incident.category }}</span>
+    </div>
+
+    <p class="detail-desc">{{ d.incident.description }}</p>
+
+    <dl class="meta">
+      <dt>Server</dt><dd class="mono">{{ d.incident.serverName || '—' }}</dd>
+      <dt>Owner</dt><dd>{{ d.incident.assignedEngineer }}</dd>
+      <dt>Created</dt><dd>{{ fmt.time(d.incident.createdAt) }}</dd>
+      <dt>Acknowledged</dt><dd>{{ fmt.time(d.incident.acknowledgedAt) }}</dd>
+      <dt>Resolved</dt><dd>{{ fmt.time(d.incident.resolvedAt) }}</dd>
+      <dt>Closed</dt><dd>{{ fmt.time(d.incident.closedAt) }}</dd>
+    </dl>
+
+    @if (snapshot(); as snap) {
+    <div class="subpanel">
+      <h4>Detection evidence</h4>
+      <p class="small">{{ snap.metricName }} <strong>{{ snap.value }}{{ snap.unit === '%' ? '%' : ' ' + snap.unit }}</strong> ({{ snap.level }}) at {{ fmt.time(snap.capturedAt) }}@if (snap.scenario) { · scenario "{{ snap.scenario }}"}</p>
+      <p class="small muted mono">CPU {{ snap.readings.cpu }}% · Mem {{ snap.readings.memory }}% · Disk {{ snap.readings.disk }}% · Lat {{ snap.readings.latencyMs }} ms · Loss {{ snap.readings.packetLoss }}% · Resp {{ snap.readings.responseTimeMs }} ms · Avail {{ snap.readings.availability }}%</p>
+    </div>
+    }
+
+    <div class="subpanel">
+      <h4>Workflow</h4>
+      <input type="text" [(ngModel)]="statusNote" placeholder="Optional note for the status change" />
+      <div class="btn-row">
+        @for (s of nextActions(d.incident.status); track s) {
+        <button class="btn btn-small" [class.btn-primary]="$first" [disabled]="busy()" (click)="setStatus(s)">{{ actionLabel(s, d.incident.status) }}</button>
+        }
+      </div>
+      <div class="inline-form">
+        <input type="text" [(ngModel)]="engineerDraft" placeholder="Engineer name" />
+        <button class="btn btn-small" (click)="assign()">Assign</button>
+      </div>
+    </div>
+
+    <div class="subpanel">
+      <h4>Assessment <small class="muted">(rule-based, explainable)</small></h4>
+      <div class="reason-block">
+        <strong>Severity {{ d.incident.severity }}</strong>@if (d.incident.severityOverridden) { <span class="tag tag-warn">Human override</span> }
+        <ul>@for (l of lines(d.incident.severityReason); track $index) { <li>{{ l }}</li> } @empty { <li class="muted">Not yet assessed.</li> }</ul>
+      </div>
+      <div class="reason-block">
+        <strong>Priority {{ d.incident.priority }}</strong>@if (d.incident.priorityOverridden) { <span class="tag tag-warn">Human override</span> }
+        <ul>@for (l of lines(d.incident.priorityReason); track $index) { <li>{{ l }}</li> } @empty { <li class="muted">Not yet assessed.</li> }</ul>
+      </div>
+      <div class="override-form">
+        <select [(ngModel)]="override.severity">
+          @for (s of d.severityLevels; track s) { <option [value]="s">{{ s }}</option> }
+        </select>
+        <select [(ngModel)]="override.priority">
+          @for (p of d.priorityLevels; track p) { <option [value]="p">{{ p }}</option> }
+        </select>
+        <input type="text" [(ngModel)]="override.reason" placeholder="Reason for override (required)" />
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-small" (click)="saveOverride()">Save override</button>
+        <button class="btn btn-small btn-ghost" (click)="reassess()">Recalculate rules</button>
+        @if (d.incident.severityOverridden || d.incident.priorityOverridden) {
+        <button class="btn btn-small btn-ghost" (click)="clearOverride()">Clear overrides</button>
+        }
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <a class="btn btn-small" routerLink="/investigation" [queryParams]="{ id: d.incident.id }">✧ AI investigation</a>
+      <a class="btn btn-small" routerLink="/root-cause" [queryParams]="{ id: d.incident.id }">⌖ Root cause analysis</a>
+    </div>
+
+    <div class="subpanel">
+      <h4>Activity history</h4>
+      <div class="inline-form">
+        <input type="text" [(ngModel)]="noteDraft" placeholder="Add a note to the timeline" (keyup.enter)="addNote()" />
+        <button class="btn btn-small" (click)="addNote()">Add</button>
+      </div>
+      <ol class="timeline">
+        @for (a of d.activity; track a.id) {
+        <li>
+          <span [class]="'tl-dot act-' + fmt.slug(a.action)"></span>
+          <div>
+            <div class="tl-head"><strong>{{ a.action }}</strong> <span class="muted small">{{ a.actor }} · {{ fmt.time(a.timestamp) }}</span></div>
+            <p class="small">{{ a.details }}</p>
+          </div>
+        </li>
+        } @empty {
+        <li class="muted small">No activity recorded (incident created before activity tracking).</li>
+        }
+      </ol>
+    </div>
+    } @else {
+    <p class="muted">Loading incident…</p>
+    }
+  </aside>
+  }
+</div>

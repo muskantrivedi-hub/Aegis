@@ -33,6 +33,15 @@ namespace Aegis.Api.Migrations
                     b.Property<string>("AIAnalysis")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("AIAnalysisSource")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("AIAnalyzedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("AcknowledgedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("AssignedEngineer")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -41,6 +50,9 @@ namespace Aegis.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -48,9 +60,25 @@ namespace Aegis.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("DetectionKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("MetricSnapshot")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Priority")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("PriorityOverridden")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PriorityReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("ServerName")
                         .IsRequired()
@@ -60,6 +88,19 @@ namespace Aegis.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("SeverityOverridden")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SeverityReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("Manual");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -68,9 +109,49 @@ namespace Aegis.Api.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
                     b.HasKey("Id");
 
+                    b.HasIndex("DetectionKey");
+
                     b.ToTable("Incidents");
+                });
+
+            modelBuilder.Entity("Aegis.Api.Models.IncidentActivity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("IncidentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IncidentId");
+
+                    b.ToTable("IncidentActivities");
                 });
 
             modelBuilder.Entity("Aegis.Api.Models.Server", b =>
@@ -81,11 +162,23 @@ namespace Aegis.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<double>("AvailabilityPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("float")
+                        .HasDefaultValue(100.0);
+
                     b.Property<double>("CpuUsage")
                         .HasColumnType("float");
 
                     b.Property<double>("DiskUsage")
                         .HasColumnType("float");
+
+                    b.Property<string>("HealthStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasDefaultValue("Healthy");
 
                     b.Property<bool>("IsOnline")
                         .HasColumnType("bit");
@@ -95,6 +188,22 @@ namespace Aegis.Api.Migrations
 
                     b.Property<double>("MemoryUsage")
                         .HasColumnType("float");
+
+                    b.Property<double>("NetworkLatencyMs")
+                        .HasColumnType("float");
+
+                    b.Property<double>("PacketLossPercent")
+                        .HasColumnType("float");
+
+                    b.Property<double>("ResponseTimeMs")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("GENERAL");
 
                     b.Property<string>("ServerName")
                         .IsRequired()

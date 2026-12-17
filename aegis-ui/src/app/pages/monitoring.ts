@@ -242,7 +242,7 @@ export class MonitoringPage implements OnInit {
 
   color(m: MetricView, v: number): string {
     const l = this.level(m, v);
-    return l === 'critical' ? '#ff6b81' : l === 'warning' ? '#f5b544' : '#55d9ed';
+    return l === 'critical' ? '#b4453f' : l === 'warning' ? '#b28a2c' : '#3f6f99';
   }
 
   timeOnly(ts: string): string {

@@ -24,7 +24,7 @@ export class Sparkline {
   readonly max = input<number | null>(null);
   readonly warn = input<number | null>(null);
   readonly crit = input<number | null>(null);
-  readonly color = input('#55d9ed');
+  readonly color = input('#3f6f99');
   readonly label = input('trend');
   readonly width = input(240);
   readonly height = input(48);
